@@ -1,0 +1,211 @@
+local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/xHeptc/Kavo-UI-Library/main/source.lua"))()
+local Window = Library.CreateLib("Verso_Script", "DarkTheme")
+
+
+local Tab = Window:NewTab("Main")
+local Section = Tab:NewSection("Main")
+
+
+Section:NewButton("Infinite Jump", "Infinite Jump", function()
+    local InfiniteJumpEnabled = true
+game:GetService("UserInputService").JumpRequest:connect(function()
+	if InfiniteJumpEnabled then
+		game:GetService"Players".LocalPlayer.Character:FindFirstChildOfClass'Humanoid':ChangeState("Jumping")
+	end
+end)
+end)
+
+Section:NewButton("WallkSpeed", "Give A WallkSpeed until 500 Speed", function()
+    Section:NewSlider("WallkSpeed Changer", "SliderInfo", 500, 16, function(s) -- 500 (MaxValue) | 16 (MinValue)
+    game.Players.LocalPlayer.Character.Humanoid.WalkSpeed = s
+end)
+end)
+
+
+
+
+
+Section:NewButton("Fly Invisible", "Give You Fly Invisible", function()
+    local player = game.Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+local humanoidRootPart = character:WaitForChild("HumanoidRootPart")
+
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local flying = false
+local flightSpeed = 150
+local sprintMultiplier = 2
+
+local controls = {
+    W = false,
+    A = false,
+    S = false,
+    D = false,
+    E = false,
+    Q = false,
+    LeftShift = false,
+}
+
+local flyPosition
+
+-- Sauvegarde des valeurs zoom initiales
+local originalMinZoom = player.CameraMinZoomDistance
+local originalMaxZoom = player.CameraMaxZoomDistance
+
+local function teleportCharacterTo(position)
+    if character and character.PrimaryPart then
+        character:SetPrimaryPartCFrame(CFrame.new(position))
+    else
+        humanoidRootPart.CFrame = CFrame.new(position)
+    end
+end
+
+local function setCharacterVisibility(isVisible)
+    -- Corps (BasePart, Texture, Decal sauf visage)
+    for _, part in pairs(character:GetChildren()) do
+        if part:IsA("BasePart") then
+            part.Transparency = isVisible and 0 or 1
+        elseif part:IsA("Texture") then
+            part.Transparency = isVisible and 0 or 1
+        elseif part:IsA("Decal") then
+            -- Ignore decal "face" ici pour le gérer séparément
+            if part.Name ~= "face" then
+                part.Transparency = isVisible and 0 or 1
+            end
+        elseif part:IsA("Accessory") then
+            local handle = part:FindFirstChild("Handle")
+            if handle and handle:IsA("BasePart") then
+                handle.Transparency = isVisible and 0 or 1
+            end
+        end
+    end
+
+    -- Visage (decal nommé "face" sur la tête)
+    local head = character:FindFirstChild("Head")
+    if head then
+        for _, decal in pairs(head:GetChildren()) do
+            if decal:IsA("Decal") and decal.Name == "face" then
+                decal.Transparency = isVisible and 0 or 1
+            end
+        end
+    end
+end
+
+local function toggleFly()
+    flying = not flying
+
+    if flying then
+        -- Bloquer zoom à 10 studs
+        player.CameraMinZoomDistance = 10
+        player.CameraMaxZoomDistance = 10
+
+        -- Rendre personnage invisible (corps + cheveux + visage)
+        setCharacterVisibility(false)
+
+        local originalPos = humanoidRootPart.Position
+        local camera = workspace.CurrentCamera
+        local sidePos = originalPos + (camera.CFrame.RightVector * 10000000000000000000000000)  -- 10 000 studs à droite
+
+        teleportCharacterTo(sidePos)
+        wait(0.2)
+
+        humanoid.PlatformStand = true
+        humanoidRootPart.Anchored = true
+        flyPosition = originalPos
+        humanoidRootPart.CFrame = CFrame.new(flyPosition)
+
+        RunService:BindToRenderStep("FlyMovement", Enum.RenderPriority.Character.Value, function()
+            local camera = workspace.CurrentCamera
+            local direction = Vector3.new()
+
+            if controls.W then
+                direction = direction + camera.CFrame.LookVector
+            end
+            if controls.S then
+                direction = direction - camera.CFrame.LookVector
+            end
+            if controls.A then
+                direction = direction - camera.CFrame.RightVector
+            end
+            if controls.D then
+                direction = direction + camera.CFrame.RightVector
+            end
+            if controls.E then
+                direction = direction + Vector3.new(0, 1, 0)
+            end
+            if controls.Q then
+                direction = direction - Vector3.new(0, 1, 0)
+            end
+
+            if direction.Magnitude > 0 then
+                direction = direction.Unit
+                local speed = flightSpeed
+                if controls.LeftShift then
+                    speed = speed * sprintMultiplier
+                end
+                flyPosition = flyPosition + (direction * speed * RunService.Heartbeat:Wait())
+                humanoidRootPart.CFrame = CFrame.new(flyPosition)
+            else
+                RunService.Heartbeat:Wait()
+            end
+        end)
+    else
+        RunService:UnbindFromRenderStep("FlyMovement")
+        humanoidRootPart.Anchored = false
+        humanoid.PlatformStand = false
+
+        -- Rendre personnage visible
+        setCharacterVisibility(true)
+
+        -- Forcer la transparence de humanoidRootPart à 1 à la fin du vol
+        humanoidRootPart.Transparency = 1
+
+        -- Rétablir zoom initial
+        player.CameraMinZoomDistance = originalMinZoom
+        player.CameraMaxZoomDistance = originalMaxZoom
+
+        teleportCharacterTo(humanoidRootPart.Position)
+    end
+end
+
+UserInputService.InputBegan:Connect(function(input, isProcessed)
+    if isProcessed then return end
+
+    local key = input.KeyCode
+    if key == Enum.KeyCode.F then
+        toggleFly()
+    elseif controls[key.Name] ~= nil then
+        controls[key.Name] = true
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    local key = input.KeyCode
+    if controls[key.Name] ~= nil then
+        controls[key.Name] = false
+    end
+end)
+end)
+
+
+local Tab = Window:NewTab("Script")
+local Section = Tab:NewSection("Script")
+
+Section:NewButton("InfiniteYield", "Load Infinite Yield", function()
+    loadstring(game:HttpGet("https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source"))()
+end)
+
+Section:NewButton("Rivlas Script", "Rivals Script Keyless", function()
+    loadstring(game:HttpGet("https://raw.githubusercontent.com/kiciahook/kiciahook/refs/heads/main/loader.lua"))()
+end)
+
+Section:NewButton("Arsenal Script", "Rivals Script No Keyless", function()
+    loadstring(game:HttpGet("https://raw.githubusercontent.com/ex55/weed-client/refs/heads/main/main.lua"))()
+end)
+
+Section:NewButton("Best Arsenal Script", "Best Rivals Script No Keyless", function()
+    loadstring(game:HttpGet("https://raw.githubusercontent.com/nesquickwe/Hmm/main/ui.lua"))()
+end)
+
